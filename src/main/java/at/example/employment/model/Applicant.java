@@ -1,4 +1,4 @@
-package model;
+package at.example.employment.model;
 
 public class Applicant {
 

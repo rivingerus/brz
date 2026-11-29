@@ -1,12 +1,12 @@
-package service;
-
-import model.Applicant;
+package at.example.employment.service;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+
+import at.example.employment.model.Applicant;
 
 public class ApplicantService {
 
