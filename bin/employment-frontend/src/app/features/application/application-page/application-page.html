@@ -1,0 +1,112 @@
+<h1 class="h3 mb-4">Applications</h1>
+
+@if (applicationStore.error(); as error) {
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+}
+@if (applicationStore.loading()) {
+    <p role="status" aria-live="polite">Loading...</p>
+}
+
+@if (applicationStore.offersUnavailable()) {
+    <div class="alert alert-warning" role="alert">
+        Job offers unavailable. Existing applications remain accessible.
+        <button type="button" class="btn btn-outline-secondary btn-sm ms-2"
+            [disabled]="applicationStore.loading()" (click)="applicationStore.load()">Retry</button>
+    </div>
+}
+<section class="card p-3 mb-4">
+    <h2 class="h5">Create Application</h2>
+    <form [formGroup]="form" (ngSubmit)="save()">
+        <fieldset [disabled]="applicationStore.loading()">
+            <div class="mb-3">
+                <label for="applicantId" class="form-label">Applicant</label>
+                <select id="applicantId" class="form-select" formControlName="applicantId">
+                    <option [ngValue]="null">Select applicant</option>
+                    @for (applicant of applicationStore.applicants(); track applicant.id) {
+                        <option [ngValue]="applicant.id">{{ applicant.name }} ({{ applicant.email }})</option>
+                    }
+                </select>
+                @if (form.controls.applicantId.touched && form.controls.applicantId.invalid) {
+                    <small class="text-danger">Please select an applicant.</small>
+                }
+            </div>
+            <div class="mb-3">
+                <label for="jobOfferId" class="form-label">Job Offer</label>
+                <select id="jobOfferId" class="form-select" formControlName="jobOfferId">
+                    <option [ngValue]="null">Select job offer</option>
+                    @for (offer of applicationStore.activeOffers(); track offer.id) {
+                        <option [ngValue]="offer.id">{{ offer.title }} — {{ offer.company }}</option>
+                    }
+                </select>
+                @if (form.controls.jobOfferId.touched && form.controls.jobOfferId.invalid) {
+                    <small class="text-danger">Please select a job offer.</small>
+                }
+            </div>
+            <button type="submit" class="btn btn-primary" [disabled]="form.invalid || applicationStore.offersUnavailable()">Save</button>
+            <button type="button" class="btn btn-secondary ms-2" (click)="resetForm()">Cancel</button>
+        </fieldset>
+    </form>
+</section>
+
+<section class="card p-3">
+    <h2 class="h5">Applications ({{ applicationStore.totalCount() }})</h2>
+    <div class="row g-3 mb-3">
+        <div class="col-md-8">
+            <label for="search" class="form-label">Search applications</label>
+            <input id="search" #searchInput type="search" class="form-control"
+                [value]="applicationStore.searchText()"
+                (input)="applicationStore.searchText.set(searchInput.value)">
+        </div>
+        <div class="col-md-4">
+            <label for="statusFilter" class="form-label">Status</label>
+            <select id="statusFilter" #statusFilter class="form-select"
+                [value]="applicationStore.searchStatus()" (change)="setSearchStatus(statusFilter.value)">
+                <option value="all">All statuses</option>
+                @for (status of statuses; track status) {
+                    <option [value]="status">{{ status }}</option>
+                }
+            </select>
+        </div>
+    </div>
+    <p class="text-body-secondary">Showing {{ applicationStore.filteredApplications().length }} of {{ applicationStore.totalCount() }}</p>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead><tr>
+                <th scope="col">ID</th>
+                <th scope="col">Applicant</th>
+                <th scope="col">Job Offer</th>
+                <th scope="col">Company</th>
+                <th scope="col">Status</th>
+                <th scope="col">Created</th>
+                <th scope="col">Actions</th>
+            </tr></thead>
+            <tbody>
+                @for (application of applicationStore.filteredApplications(); track application.id) {
+                    <tr>
+                        <td>{{ application.id }}</td>
+                        <td>{{ applicationStore.applicantFor(application.applicantId)?.name ?? ('#' + application.applicantId) }}</td>
+                        <td>{{ applicationStore.offerFor(application.jobOfferId)?.title ?? ('#' + application.jobOfferId) }}</td>
+                        <td>{{ applicationStore.offerFor(application.jobOfferId)?.company ?? '—' }}</td>
+                        <td>{{ application.status }}</td>
+                        <td>{{ application.createdAt | date:'short' }}</td>
+                        <td>
+                            <select #newStatus class="form-select form-select-sm"
+                                [attr.aria-label]="'Status for application ' + application.id"
+                                [disabled]="applicationStore.loading()"
+                                [value]="application.status">
+                                @for (status of statuses; track status) {
+                                    <option [value]="status">{{ status }}</option>
+                                }
+                            </select>
+                            <button type="button" class="btn btn-primary btn-sm mt-2"
+                                [disabled]="applicationStore.loading()"
+                                (click)="updateStatus(application.id, newStatus.value)">Update status</button>
+                        </td>
+                    </tr>
+                } @empty {
+                    <tr><td colspan="7">No applications found.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

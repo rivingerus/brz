@@ -1,0 +1,12 @@
+# Abhängigkeiten werden im Linux-Container neu installiert.
+node_modules
+
+# Generierte Dateien nicht übernehmen.
+.angular
+dist
+coverage
+
+# Versionsverwaltung und lokale Konfiguration.
+.git
+.env
+.env.*

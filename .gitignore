@@ -1,0 +1,22 @@
+**/target/
+**/node_modules/
+**/.angular/
+**/dist/
+**/coverage/
+**/.env
+**/.env.*
+*.zip
+*.log
+
+
+# Zugangsdaten niemals versionieren.
+.env
+.env.*
+
+# Generierte Abhängigkeiten und Build-Dateien.
+node_modules/
+.angular/
+dist/
+target/
+coverage/
+*.zip

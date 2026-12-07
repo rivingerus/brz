@@ -1,0 +1,20 @@
+# Versionsverwaltung und IDE-Dateien.
+.git
+.settings
+.project
+.classpath
+.idea
+.vscode
+
+# Generierte Dateien und Abhängigkeiten.
+**/target
+**/node_modules
+**/.angular
+**/dist
+**/coverage
+**/logs
+
+# Zugangsdaten und Archive nicht an den Builder senden.
+**/.env
+**/.env.*
+**/*.zip

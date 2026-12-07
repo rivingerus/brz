@@ -1,76 +1,99 @@
 package at.example.employment.service;
 
+import at.example.employment.repository.ApplicationRepository;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-import at.example.employment.model.Applicant;
+import org.springframework.stereotype.Service;
 
+import at.example.employment.exception.ResourceConflictException;
+import at.example.employment.exception.ResourceNotFoundException;
+import at.example.employment.model.Applicant;
+import at.example.employment.repository.ApplicantRepository;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
 public class ApplicantService {
 
-    private final List<Applicant> applicants =
-        new ArrayList<>();
+	private final ApplicantRepository repository;
+	private final ApplicationRepository applicationRepository;
+	
+	public ApplicantService(ApplicantRepository repository,
+			ApplicationRepository applicationRepository)
+	{
+		this.repository = repository;
+		this.applicationRepository = applicationRepository;
+	}
+	
+	private void validate(String name, String email)
+	{
+		if (name == null || name.isBlank()) {
+			throw new IllegalArgumentException(
+					"Name must not be empty"
+					);
+		}
 
-    private long nextId = 1;
+		if (email == null || email.isBlank()) {
+			throw new IllegalArgumentException(
+					"Email must not be empty"
+					);
+		}
+	}
+	
+	@Transactional
+	public Applicant create(String name, String email) {
+		validate(name, email);
+		Applicant applicant = new Applicant(name, email);
+		return repository.save(applicant);
+	}
 
-    public Applicant create(String name, String email) {
+	public Optional<Applicant> findById(long id) {
+		return repository.findById(id);
+	}
 
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException(
-                "Name must not be empty"
-            );
-        }
+	public List<Applicant> findAll() {
+		return repository.findAll();
+	}
 
-        if (email == null || email.isBlank()) {
-            throw new IllegalArgumentException(
-                "Email must not be empty"
-            );
-        }
+	public List<Applicant> search(String searchText) {
+		return repository.findByNameContainingIgnoreCaseOrderByNameAsc(searchText);
+	}
 
-        Applicant applicant = new Applicant(
-            nextId++,
-            name,
-            email
-        );
+	@Transactional
+	public boolean delete(long id) {
 
-        applicants.add(applicant);
+	    Optional<Applicant> applicant =
+	        repository.findById(id);
 
-        return applicant;
-    }
+	    if (applicant.isEmpty()) {
+	        return false;
+	    }
 
-    public Optional<Applicant> findById(long id) {
+	    if (applicationRepository.existsByApplicant_Id(id)) {
+	        throw new ResourceConflictException(
+	            "Applicant has existing applications"
+	        );
+	    }
 
-        return applicants.stream()
-            .filter(a -> a.getId() == id)
-            .findFirst();
-    }
+	    repository.delete(applicant.get());
 
-    public List<Applicant> findAll() {
+	    return true;
+	}
 
-        return List.copyOf(applicants);
-    }
-
-    public List<Applicant> search(String searchText) {
-
-        String normalized =
-            searchText.toLowerCase(Locale.ROOT);
-
-        return applicants.stream()
-            .filter(a -> a.getName()
-                .toLowerCase(Locale.ROOT)
-                .contains(normalized))
-            .sorted(
-                Comparator.comparing(Applicant::getName)
-            )
-            .toList();
-    }
-
-    public boolean delete(long id) {
-
-        return applicants.removeIf(
-            a -> a.getId() == id
-        );
-    }
+	@Transactional
+	public Applicant update(long id, String name, String email)
+	{
+		validate(name, email);
+		
+		Applicant applicant = repository.findById(id).orElseThrow(()
+				-> new ResourceNotFoundException("Applicant not found: "+ id));
+		
+		applicant.setName(name);
+		applicant.setEmail(email);
+		
+		return applicant;
+	}
 }

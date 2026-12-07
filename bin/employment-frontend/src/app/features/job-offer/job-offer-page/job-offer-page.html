@@ -1,0 +1,190 @@
+<h1 class="h3 mb-4">Job Offers</h1>
+
+
+@if (store.error(); as error) {
+    <div class="alert alert-danger" role="alert">
+        {{ error }}
+    </div>
+
+}
+
+@if (store.loading()) {
+
+    <p role="status" aria-live="polite">
+        Loading...
+    </p>
+
+}
+
+<section class="card p-3 mb-4">
+
+    <h2 class="h5">
+        Create Offer
+    </h2>
+
+    <form
+        [formGroup]="form"
+        (ngSubmit)="save()">
+
+        <fieldset [disabled]="store.loading()">
+
+            <div class="mb-3">
+
+                <label for="title" class="form-label">
+                    Title
+                </label>
+
+                <input
+                    id="title"
+                    class="form-control"
+                    formControlName="title">
+
+                @if (form.controls.title.touched
+                    && form.controls.title.invalid) {
+
+                    <small class="text-danger">
+                        Please enter a valid title.
+                    </small>
+
+                }
+
+            </div>
+
+            <div class="mb-3">
+
+                <label for="company" class="form-label">
+                    Company
+                </label>
+
+                <input
+                    id="company"
+                    class="form-control"
+                    type="text"
+                    formControlName="company">
+
+                @if (form.controls.company.touched
+                    && form.controls.company.invalid) {
+
+                    <small class="text-danger">
+                        Please enter a valid company.
+                    </small>
+
+                }
+
+            </div>
+
+            <button
+                type="submit"
+                class="btn btn-primary"
+                [disabled]="form.invalid">
+
+                Save
+
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-secondary ms-2"
+                (click)="resetForm()">
+
+                Cancel
+
+            </button>
+
+        </fieldset>
+
+    </form>
+
+</section>
+
+<section class="card p-3">
+
+    <h2 class="h5">
+        Offers ({{ store.totalCount() }})
+    </h2>
+
+    <label for="search" class="form-label">
+        Search offers
+    </label>
+
+    <input
+        id="search"
+        type="search"
+        class="form-control mb-3"
+        [value]="store.searchText()"
+        (input)="store.searchText.set(
+            $any($event.target).value
+        )">
+
+	<label for="status" class="form-label">Status</label>
+	<select id="status" class="form-select mb-3"
+		[value]="store.searchActive()"
+		(change)="store.searchActive.set($any($event.target).value)">
+	    <option value="all">All</option>
+	    <option value="active">Active</option>
+	    <option value="inactive">Inactive</option>
+	</select>
+
+    <div class="table-responsive">
+
+        <table class="table table-striped">
+
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Title</th>
+                    <th scope="col">Company</th>
+					<th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @for (
+                    offer of store.filteredJobOffers();
+                    track offer.id
+                ) {
+
+                    <tr>
+
+                        <td>{{ offer.id }}</td>
+                        <td>{{ offer.title }}</td>
+                        <td>{{ offer.company }}</td>
+						<td>{{offer.active ? "Active" : "Inactive"}}</td>
+                        <td>
+
+							@if(offer.active)
+							{
+								<button
+								    class="btn btn-danger btn-sm ms-2"
+								    [disabled]="store.loading()"
+								    (click)="deactivate(offer.id)">
+
+								    Deactivate
+
+								</button>
+							}
+
+
+                        </td>
+
+                    </tr>
+
+                } @empty {
+
+                    <tr>
+                        <td colspan="5">
+                            No offers found.
+                        </td>
+                    </tr>
+
+                }
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</section>

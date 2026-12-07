@@ -1,18 +1,29 @@
 package at.example.employment.model;
 
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "applicants")
 public class Applicant {
 
-    private final long id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+	@Column(nullable = false, length = 100)
     private String name;
+
+	@Column(nullable = false, length = 254)
     private String email;
 
-    public Applicant(long id, String name, String email) {
-        this.id = id;
+	protected Applicant() {}
+
+    public Applicant(String name, String email) {
         this.name = name;
         this.email = email;
     }
 
-    public long getId() {
+    public Long getId() {
         return id;
     }
 

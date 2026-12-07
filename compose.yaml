@@ -1,0 +1,221 @@
+services:
+
+  # ==========================================
+  # POSTGRESQL: EMPLOYMENT MANAGER
+  # ==========================================
+
+  postgres-core:
+
+    image: postgres:17
+
+    environment:
+      POSTGRES_DB: employment_core
+      POSTGRES_USER: employment_user
+      POSTGRES_PASSWORD: ${CORE_DB_PASSWORD:?Set password}
+
+    # Persistente Speicherung außerhalb des Containers.
+    volumes:
+      - core-data:/var/lib/postgresql/data
+
+    # Überprüft, ob PostgreSQL Verbindungen annimmt.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U employment_user -d employment_core
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+    restart: unless-stopped
+
+
+  # ==========================================
+  # POSTGRESQL: JOB OFFER SERVICE
+  # ==========================================
+
+  postgres-offers:
+
+    image: postgres:17
+
+    environment:
+      POSTGRES_DB: employment_offers
+      POSTGRES_USER: offers_user
+      POSTGRES_PASSWORD: ${OFFERS_DB_PASSWORD:?Set password}
+
+    volumes:
+      - offers-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U offers_user -d employment_offers
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+    restart: unless-stopped
+
+
+  # ==========================================
+  # ACTIVEMQ ARTEMIS
+  # ==========================================
+
+  artemis:
+
+    # Beispielhaft festgelegte Artemis-Version.
+    image: apache/activemq-artemis:2.44.0
+
+    environment:
+      ARTEMIS_USER: ${ARTEMIS_USER}
+      ARTEMIS_PASSWORD: ${ARTEMIS_PASSWORD:?Set password}
+
+      # Anonyme Verbindungen werden nicht erlaubt.
+      ANONYMOUS_LOGIN: "false"
+
+      # Erstellt die Queue aus Lektion 8
+      # beim erstmaligen Initialisieren des Brokers.
+      EXTRA_ARGS: >-
+        --http-host 0.0.0.0
+        --relax-jolokia
+        --queues application.created
+
+    volumes:
+      # Speichert Broker-Konfiguration und Nachrichten.
+      - artemis-data:/var/lib/artemis-instance
+
+    ports:
+      # Management Console nur lokal erreichbar.
+      - "127.0.0.1:8161:8161"
+
+    restart: unless-stopped
+
+
+  # ==========================================
+  # JOB OFFER SERVICE
+  # ==========================================
+
+  job-offer-service:
+
+    # Build-Kontext des eigenständigen Maven-Projekts.
+    build:
+      context: ./job-offer-service
+
+    image: employment/job-offer-service:dev
+
+    environment:
+
+      SERVER_PORT: "8081"
+
+      # Der Datenbankhost ist der Compose-Service-Name.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-offers:5432/employment_offers
+
+      SPRING_DATASOURCE_USERNAME: offers_user
+      SPRING_DATASOURCE_PASSWORD: ${OFFERS_DB_PASSWORD}
+
+      # Automatische Schemaerstellung für die Übung.
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+    # Wartet auf einen erfolgreichen DB-Healthcheck.
+    depends_on:
+      postgres-offers:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+
+  # ==========================================
+  # EMPLOYMENT MANAGER
+  # ==========================================
+
+  employment-manager:
+
+    build:
+      context: .
+
+    image: employment/employment-manager:dev
+
+    environment:
+
+      SERVER_PORT: "8080"
+
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-core:5432/employment_core
+
+      SPRING_DATASOURCE_USERNAME: employment_user
+      SPRING_DATASOURCE_PASSWORD: ${CORE_DB_PASSWORD}
+
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+      # Interne Service-to-Service-Kommunikation.
+      JOB_OFFER_SERVICE_URL: http://job-offer-service:8081
+
+      # JMS-Kommunikation über das Docker-Netzwerk.
+      ARTEMIS_URL: tcp://artemis:61616
+      ARTEMIS_USER: ${ARTEMIS_USER}
+      ARTEMIS_PASSWORD: ${ARTEMIS_PASSWORD}
+
+    depends_on:
+      postgres-core:
+        condition: service_healthy
+
+      job-offer-service:
+        condition: service_started
+
+      artemis:
+        condition: service_started
+
+    restart: unless-stopped
+
+
+  # ==========================================
+  # NOTIFICATION SERVICE
+  # ==========================================
+
+  notification-service:
+
+    build:
+      context: ./notification-service
+
+    image: employment/notification-service:dev
+
+    environment:
+      ARTEMIS_URL: tcp://artemis:61616
+      ARTEMIS_USER: ${ARTEMIS_USER}
+      ARTEMIS_PASSWORD: ${ARTEMIS_PASSWORD}
+
+    depends_on:
+      artemis:
+        condition: service_started
+
+    restart: unless-stopped
+
+
+  # ==========================================
+  # ANGULAR + NGINX
+  # ==========================================
+
+  frontend:
+
+    build:
+      context: ./employment-frontend
+
+    image: employment/frontend:dev
+
+    ports:
+      # Host-Port 4200 auf Nginx-Port 80 abbilden.
+      - "127.0.0.1:4200:80"
+
+    depends_on:
+      - employment-manager
+      - job-offer-service
+
+    restart: unless-stopped
+
+
+# ==========================================
+# PERSISTENTE DATEN
+# ==========================================
+
+volumes:
+  core-data:
+  offers-data:
+  artemis-data:

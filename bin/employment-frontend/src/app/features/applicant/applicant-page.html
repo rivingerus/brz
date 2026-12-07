@@ -1,0 +1,187 @@
+<h1 class="h3 mb-4">Applicants</h1>
+
+@if (store.error(); as error) {
+
+    <div class="alert alert-danger" role="alert">
+        {{ error }}
+    </div>
+
+}
+
+@if (store.loading()) {
+
+    <p role="status" aria-live="polite">
+        Loading...
+    </p>
+
+}
+
+<section class="card p-3 mb-4">
+
+    <h2 class="h5">
+        {{ editingId() === null
+            ? 'Create Applicant'
+            : 'Edit Applicant' }}
+    </h2>
+
+    <form
+        [formGroup]="form"
+        (ngSubmit)="save()">
+
+        <fieldset [disabled]="store.loading()">
+
+            <div class="mb-3">
+
+                <label for="name" class="form-label">
+                    Name
+                </label>
+
+                <input
+                    id="name"
+                    class="form-control"
+                    formControlName="name">
+
+                @if (form.controls.name.touched
+                    && form.controls.name.invalid) {
+
+                    <small class="text-danger">
+                        Please enter a valid name.
+                    </small>
+
+                }
+
+            </div>
+
+            <div class="mb-3">
+
+                <label for="email" class="form-label">
+                    Email
+                </label>
+
+                <input
+                    id="email"
+                    class="form-control"
+                    type="email"
+                    formControlName="email">
+
+                @if (form.controls.email.touched
+                    && form.controls.email.invalid) {
+
+                    <small class="text-danger">
+                        Please enter a valid email.
+                    </small>
+
+                }
+
+            </div>
+
+            <button
+                type="submit"
+                class="btn btn-primary"
+                [disabled]="form.invalid">
+
+                Save
+
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-secondary ms-2"
+                (click)="resetForm()">
+
+                Cancel
+
+            </button>
+
+        </fieldset>
+
+    </form>
+
+</section>
+
+<section class="card p-3">
+
+    <h2 class="h5">
+        Applicants ({{ store.totalCount() }})
+    </h2>
+
+    <label for="search" class="form-label">
+        Search applicants
+    </label>
+
+    <input
+        id="search"
+        type="search"
+        class="form-control mb-3"
+        [value]="store.searchText()"
+        (input)="store.searchText.set(
+            $any($event.target).value
+        )">
+
+    <div class="table-responsive">
+
+        <table class="table table-striped">
+
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @for (
+                    applicant of store.filteredApplicants();
+                    track applicant.id
+                ) {
+
+                    <tr>
+
+                        <td>{{ applicant.id }}</td>
+                        <td>{{ applicant.name }}</td>
+                        <td>{{ applicant.email }}</td>
+
+                        <td>
+
+                            <button
+                                class="btn btn-secondary btn-sm"
+                                [disabled]="store.loading()"
+                                (click)="edit(applicant)">
+
+                                Edit
+
+                            </button>
+
+                            <button
+                                class="btn btn-danger btn-sm ms-2"
+                                [disabled]="store.loading()"
+                                (click)="delete(applicant.id)">
+
+                                Delete
+
+                            </button>
+
+                        </td>
+
+                    </tr>
+
+                } @empty {
+
+                    <tr>
+                        <td colspan="4">
+                            No applicants found.
+                        </td>
+                    </tr>
+
+                }
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</section>

@@ -1,0 +1,9 @@
+**/target/
+**/node_modules/
+**/.angular/
+**/dist/
+**/coverage/
+**/.env
+**/.env.*
+*.zip
+*.log

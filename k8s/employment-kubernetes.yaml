@@ -1,0 +1,637 @@
+# Lektion 10: Lokaler Kubernetes-Cluster (kein produktives OpenShift-Manifest).
+# Voraussetzung: Namespace employment-dev, drei Secrets, vier Images aus Lektion 9.
+# Die HTTP-Backends benoetigen Spring Boot Actuator.
+# PVCs verwenden die Standard-StorageClass des Clusters.
+---
+# Stabile interne DNS-Adresse; Selector verbindet den Service mit passenden Pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-core
+  namespace: employment-dev
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres-core
+  ports:
+  - name: tcp
+    port: 5432
+    targetPort: 5432
+
+---
+# Stabile interne DNS-Adresse; Selector verbindet den Service mit passenden Pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-offers
+  namespace: employment-dev
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres-offers
+  ports:
+  - name: tcp
+    port: 5432
+    targetPort: 5432
+
+---
+# Stabile interne DNS-Adresse; Selector verbindet den Service mit passenden Pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis
+  namespace: employment-dev
+spec:
+  type: ClusterIP
+  selector:
+    app: artemis
+  ports:
+  - name: tcp
+    port: 61616
+    targetPort: 61616
+
+---
+# Stabile interne DNS-Adresse; Selector verbindet den Service mit passenden Pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: employment-manager
+  namespace: employment-dev
+spec:
+  type: ClusterIP
+  selector:
+    app: employment-manager
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+
+---
+# Stabile interne DNS-Adresse; Selector verbindet den Service mit passenden Pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: job-offer-service
+  namespace: employment-dev
+spec:
+  type: ClusterIP
+  selector:
+    app: job-offer-service
+  ports:
+  - name: http
+    port: 8081
+    targetPort: 8081
+
+---
+# Stabile interne DNS-Adresse; Selector verbindet den Service mit passenden Pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: employment-dev
+spec:
+  type: ClusterIP
+  selector:
+    app: frontend
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80
+
+---
+# Management-Konsole nur intern; lokal bei Bedarf per port-forward.
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-console
+  namespace: employment-dev
+spec:
+  selector:
+    app: artemis
+  ports:
+  - port: 8161
+    targetPort: 8161
+
+---
+# Fordert persistenten Speicher aus der Standard-StorageClass an.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: core-data
+  namespace: employment-dev
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+
+---
+# Fordert persistenten Speicher aus der Standard-StorageClass an.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: offers-data
+  namespace: employment-dev
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+
+---
+# Fordert persistenten Speicher aus der Standard-StorageClass an.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: artemis-data
+  namespace: employment-dev
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+
+---
+# Lokaler Einzelinstanz-Betrieb mit PVC; Recreate vermeidet parallele Zugriffe beim Update.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-core
+  namespace: employment-dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-core
+  template:
+    metadata:
+      labels:
+        app: postgres-core
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: postgres-core
+        image: postgres:17
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 5432
+        env:
+        - name: POSTGRES_DB
+          value: employment_core
+        - name: POSTGRES_USER
+          value: employment_user
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: core-db
+              key: password
+        readinessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -h
+            - 127.0.0.1
+            - -U
+            - employment_user
+            - -d
+            - employment_core
+          periodSeconds: 5
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: core-data
+  strategy:
+    type: Recreate
+
+---
+# Lokaler Einzelinstanz-Betrieb mit PVC; Recreate vermeidet parallele Zugriffe beim Update.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-offers
+  namespace: employment-dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-offers
+  template:
+    metadata:
+      labels:
+        app: postgres-offers
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: postgres-offers
+        image: postgres:17
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 5432
+        env:
+        - name: POSTGRES_DB
+          value: employment_offers
+        - name: POSTGRES_USER
+          value: offers_user
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: offers-db
+              key: password
+        readinessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -h
+            - 127.0.0.1
+            - -U
+            - offers_user
+            - -d
+            - employment_offers
+          periodSeconds: 5
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: offers-data
+  strategy:
+    type: Recreate
+
+---
+# Lokaler Einzelinstanz-Betrieb mit PVC; Recreate vermeidet parallele Zugriffe beim Update.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis
+  namespace: employment-dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: artemis
+  template:
+    metadata:
+      labels:
+        app: artemis
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: artemis
+        image: apache/activemq-artemis:2.44.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 61616
+        env:
+        - name: ARTEMIS_USER
+          valueFrom:
+            secretKeyRef:
+              name: artemis-auth
+              key: username
+        - name: ARTEMIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: artemis-auth
+              key: password
+        - name: ANONYMOUS_LOGIN
+          value: 'false'
+        - name: EXTRA_ARGS
+          value: --http-host 0.0.0.0 --relax-jolokia --queues application.created
+        readinessProbe:
+          tcpSocket:
+            port: 61616
+          periodSeconds: 5
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/artemis-instance
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: artemis-data
+  strategy:
+    type: Recreate
+
+---
+# Nicht vertrauliche Laufzeitkonfiguration, unabhängig vom Image.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: employment-manager-config
+  namespace: employment-dev
+data:
+  SERVER_PORT: '8080'
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-core:5432/employment_core
+  SPRING_DATASOURCE_USERNAME: employment_user
+  SPRING_JPA_HIBERNATE_DDL_AUTO: update
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: 'true'
+  MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: readinessState,db
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+  JOB_OFFER_SERVICE_URL: http://job-offer-service:8081
+  ARTEMIS_URL: tcp://artemis:61616
+
+---
+# Deployment verwaltet austauschbare Pods; RollingUpdate ersetzt sie schrittweise.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: employment-manager
+  namespace: employment-dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: employment-manager
+  template:
+    metadata:
+      labels:
+        app: employment-manager
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: employment-manager
+        image: employment/employment-manager:dev
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+        env:
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: core-db
+              key: password
+        - name: ARTEMIS_USER
+          valueFrom:
+            secretKeyRef:
+              name: artemis-auth
+              key: username
+        - name: ARTEMIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: artemis-auth
+              key: password
+        envFrom:
+        - configMapRef:
+            name: employment-manager-config
+        startupProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: 8080
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /actuator/health/readiness
+            port: 8080
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: 8080
+          periodSeconds: 10
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 768Mi
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+
+---
+# Nicht vertrauliche Laufzeitkonfiguration, unabhängig vom Image.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: job-offer-service-config
+  namespace: employment-dev
+data:
+  SERVER_PORT: '8081'
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-offers:5432/employment_offers
+  SPRING_DATASOURCE_USERNAME: offers_user
+  SPRING_JPA_HIBERNATE_DDL_AUTO: update
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: 'true'
+  MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: readinessState,db
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+
+---
+# Deployment verwaltet austauschbare Pods; RollingUpdate ersetzt sie schrittweise.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: job-offer-service
+  namespace: employment-dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: job-offer-service
+  template:
+    metadata:
+      labels:
+        app: job-offer-service
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: job-offer-service
+        image: employment/job-offer-service:dev
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8081
+        env:
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: offers-db
+              key: password
+        envFrom:
+        - configMapRef:
+            name: job-offer-service-config
+        startupProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: 8081
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /actuator/health/readiness
+            port: 8081
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: 8081
+          periodSeconds: 10
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 768Mi
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+
+---
+# Deployment verwaltet austauschbare Pods; RollingUpdate ersetzt sie schrittweise.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: employment-dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: notification-service
+        image: employment/notification-service:dev
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: ARTEMIS_URL
+          value: tcp://artemis:61616
+        - name: ARTEMIS_USER
+          valueFrom:
+            secretKeyRef:
+              name: artemis-auth
+              key: username
+        - name: ARTEMIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: artemis-auth
+              key: password
+        - name: JAVA_TOOL_OPTIONS
+          value: -XX:MaxRAMPercentage=60.0
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 768Mi
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+
+---
+# Ersetzt die Compose-spezifische Nginx-Konfiguration durch Cluster-DNS.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-nginx
+  namespace: employment-dev
+data:
+  default.conf: |
+    server {
+        listen 80;
+        server_name localhost;
+        root /usr/share/nginx/html;
+        index index.html;
+
+        # Kubernetes-DNS statt Docker-spezifischem Resolver 127.0.0.11.
+        location ~ ^/api/job-offers(/|$) {
+            proxy_pass http://job-offer-service:8081;
+            proxy_set_header Host $host;
+            proxy_connect_timeout 3s;
+            proxy_read_timeout 30s;
+        }
+        location /api/ {
+            proxy_pass http://employment-manager:8080;
+            proxy_set_header Host $host;
+            proxy_connect_timeout 3s;
+            proxy_read_timeout 30s;
+        }
+        # Angular-Routing auch bei direktem Aufruf einer Unterseite.
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+    }
+
+---
+# Deployment verwaltet austauschbare Pods; RollingUpdate ersetzt sie schrittweise.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: employment-dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: frontend
+        image: employment/frontend:dev
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 80
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          periodSeconds: 5
+        volumeMounts:
+        - name: nginx-config
+          mountPath: /etc/nginx/conf.d/default.conf
+          subPath: default.conf
+          readOnly: true
+      volumes:
+      - name: nginx-config
+        configMap:
+          name: frontend-nginx
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1

@@ -1,0 +1,7 @@
+<!-- Diesen Abschnitt als Kind von address-settings in broker.xml ergänzen.
+     Nicht die vollständige broker.xml damit ersetzen. DLQ muss existieren. -->
+<address-setting match="application.created">
+    <dead-letter-address>DLQ</dead-letter-address>
+    <redelivery-delay>1000</redelivery-delay>
+    <max-delivery-attempts>5</max-delivery-attempts>
+</address-setting>

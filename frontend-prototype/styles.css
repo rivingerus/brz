@@ -1,0 +1,17 @@
+:root{
+	--page-background: #f4f6f9;
+	--panel-radius: 8px;
+}
+
+body {
+	background-color: var(--page-background);
+	min-height:100vh;
+}
+
+.card{
+	border-radius: var(--panel-radius);
+}
+
+table{
+	margin-bottom: 0;
+}
